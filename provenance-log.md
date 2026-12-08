@@ -224,3 +224,32 @@ Stage 7 completed EXIT_CODE=0. Best epoch by valid loss = **2** (6.6980). Test m
 > Names changed by story 1.5: `infer_conv.py:165` derives the output prefix from
 > `--prompt_encoder`'s parent folder (`unicrs-conv`), replacing the earlier
 > `dialogpt_*` expectation; merge consumes exactly that prefix.
+## INSPIRED data (FaithCRS second-dataset test, 2026-12-07)
+
+**Built with** `data/dbpedia/build_inspired.sh` on branch `feature/inspired`, at commit `26d4225`. The script runs the fork's own scripts in a scratch copy, each from its own folder, with `PYTHONHASHSEED=0`, under Python 3.10 and tqdm 4.66.1 via uv:
+1. `extract_kg.py`;
+2. `inspired/extract_subkg.py` and `remove_entity.py`;
+3. `src/data/inspired/process.py` (pre variant) and `process_mask.py` (recommendation variant).
+
+**The dump:** DBpedia `mappingbased-objects_lang=en.ttl.bz2`, 2021.09.01, the version the README links. It is 184,003,910 bytes, with sha256 `03534db8234f699d998dcca775154691f558f1a139c0c43b7f0e9fe325cbe47a`, matching DBpedia Databus.
+- `downloads.dbpedia.org` refused connections. The file came from the Wayback Machine capture of the same URL (20250122030026) and was verified against the Databus sha256.
+- **Deviation:** `data/dbpedia/prefilter_kg.py` first keeps only the dump lines whose head is a seed movie or a 1-hop tail of one, after `extract_kg`'s own line filter. Those are the only lines the 2-hop `extract_subkg` walk reads, so the sub-KG is unchanged and `extract_kg.py` fits in memory.
+
+**Check that the dump and method reproduce the authors' KG** (`build_inspired.sh <dump> redial-check`):
+- ReDial's sub-KG was rebuilt from the same dump and compared with the committed `data/redial` by names.
+- Entities: 31,161 rebuilt vs 31,161 committed, none on either side only.
+- Relations: equal.
+- Edges: 105,364 vs 105,364, none on either side only.
+- **MATCH.**
+
+**INSPIRED result** (2 min 39 s, peak RSS 56 MB):
+- 1,472 seed movies, 9,066 hop-1 tails, 60,323 dump lines kept.
+- KG: 17,320 entities and 13 relations (12 plus `self_loop`).
+- `item_ids.json`: 1,472 in the pre variant (every linked movie) and 1,123 in the recommendation variant (movies a recommender turn links).
+- `process_mask.py` reported 405 movie names not found in their turn's text, which are left unmasked as in the fork.
+- Processed lines (recommendation / pre): train 8,607 / 16,982, valid 1,039 / 2,053, test 1,059 / 2,089.
+- Samples, read with ConvRecX's AD-10 reader: train 2,094, valid 273, test 256. The dialogues are exactly 801 / 99 / 99.
+
+**Folders:**
+- `data/inspired/`: the raw splits and scripts, the KG files, `*_data_dbpedia.jsonl`, the recommendation variant and its `item_ids.json`, sealed with `MANIFEST.sha256`.
+- `data/inspired_pre/`: the pre variant's 3 split files and its `item_ids.json`, sealed.
